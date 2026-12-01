@@ -214,7 +214,9 @@ class NotificacionesTest extends PostgresIntegrationTest {
 	@Test
 	void sinTokenSeRechazaYSinWorkspaceNoHayBuzon() {
 		assertThat(estado(TokensDePrueba.clienteSinToken(port), "/notificaciones")).isEqualTo(HttpStatus.UNAUTHORIZED);
-		assertThat(estado(TokensDePrueba.clienteAutenticado(port, nuevoSub()), "/notificaciones"))
+		String sub = nuevoSub();
+		IdentidadDePrueba.persona(sub);
+		assertThat(estado(TokensDePrueba.clienteAutenticado(port, sub), "/notificaciones"))
 				.isEqualTo(HttpStatus.FORBIDDEN);
 	}
 

@@ -21,12 +21,13 @@ por transacción, con sus pruebas de aislamiento.
 
 El bloque C (identidad) está en curso:
 
-- **Hecho (C1 a C6):** cliente OAuth de Google, la API como resource server de sus tokens, las tablas
-  `app_user` y `membership`, el contexto de tenant sacado del token, la autorización por rol y el buzón de
-  notificaciones. Se prueba con tokens simulados; contra Google real se verá en G1.
-- **Pendiente (C8 a C15; C7 salió del MVP):** invitaciones, pruebas de autorización, escaneo de
-  dependencias, aceptación de términos, límite de peticiones, creación del workspace en el primer ingreso y
-  administrador de la plataforma. Todavía no hay ruta de la API para crear un workspace ni una `membership`.
+- **Hecho (C1 a C6 y C12a):** cliente OAuth de Google, la API como resource server de sus tokens, las tablas
+  `app_user` y `membership`, el contexto de tenant sacado del token, la autorización por rol, el buzón de
+  notificaciones y, en la base, el registro que exige aceptar los términos y la privacidad. Se prueba con tokens simulados; contra Google real se verá en G1.
+- **Pendiente (C8 a C15, salvo C12a; C7 salió del MVP):** invitaciones, pruebas de autorización, escaneo de
+  dependencias, versiones nuevas de los términos, límite de peticiones, creación del workspace en el primer ingreso y
+  administrador de la plataforma. Todavía no hay ruta de la API para registrarse ni para crear un workspace o una `membership`:
+  hasta C14 nadie nuevo puede registrarse.
 
 Los bloques D (tenencia), E (producción) y F (archivos) están pendientes. Del G (frontend) solo existe el
 prototipo G0, fuera del repositorio: `apps/web/` está vacío (ver el backlog).
@@ -115,10 +116,11 @@ en un único punto: `TransaccionesConContexto` (B3, [ADR 0003](docs/adr/0003-con
 Sin contexto, toda consulta a una tabla con RLS falla con "No hay contexto de workspace".
 
 El contexto sale del token de Google (C4): `app.user_id` es la persona del `sub` del token, que
-`resolver_usuario` traduce a su `uuid` y registra la primera vez, y `app.workspace_id` es el workspace
+`resolver_usuario` traduce a su `uuid` si está registrada, y `app.workspace_id` es el workspace
 de su `membership`. Si pertenece a uno solo, se usa ese; si pertenece a varios, hay que mandar el
 encabezado `X-Workspace-Id`, que solo se acepta si es suyo (403 si no, 400 si falta o no es un UUID).
-Una persona sin workspace solo llega a los endpoints marcados con `@SinWorkspace`. Ya no existen las
+Una persona sin registrar no se guarda y solo llega a los endpoints marcados con `@SinRegistro`
+(`GET /documentos-legales`). Una registrada sin workspace llega además a los marcados con `@SinWorkspace`. Ya no existen las
 cabeceras de prueba del bloque B. El administrador de la plataforma no puede entrar a un workspace
 ajeno hasta E13, que crea `audit_log`.
 

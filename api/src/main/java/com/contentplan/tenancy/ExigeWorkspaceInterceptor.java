@@ -15,6 +15,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * Lo no declarado queda cerrado, igual que en la cadena de seguridad: un endpoint nuevo no se abre por
  * olvido. Con una persona autenticada:
  * <ul>
+ * <li>{@link SinRegistro}: pasa, esté o no registrada (leer los documentos legales y registrarse).</li>
+ * <li>Sin registrar: nada más.</li>
  * <li>{@link SinWorkspace}: pasa, tenga o no workspace (crear el suyo o aceptar una invitación).</li>
  * <li>Sin workspace: nada más.</li>
  * <li>Con workspace: el endpoint debe declarar {@link RequiereRol} con su rol o {@link CualquierMiembro}.
@@ -28,7 +30,14 @@ public class ExigeWorkspaceInterceptor implements HandlerInterceptor {
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
 			throws Exception {
 		Optional<ContextoDeSesion> contexto = ContextoDeSesionActual.actual();
-		if (contexto.isEmpty() || tiene(handler, SinWorkspace.class)) {
+		if (contexto.isEmpty() || tiene(handler, SinRegistro.class)) {
+			return true;
+		}
+		if (contexto.get().userId() == null) {
+			response.sendError(HttpServletResponse.SC_FORBIDDEN, "Primero completa el registro");
+			return false;
+		}
+		if (tiene(handler, SinWorkspace.class)) {
 			return true;
 		}
 		if (contexto.get().workspaceId() == null) {

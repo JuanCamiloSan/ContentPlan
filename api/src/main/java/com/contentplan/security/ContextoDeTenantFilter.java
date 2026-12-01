@@ -68,7 +68,7 @@ class ContextoDeTenantFilter extends OncePerRequestFilter {
 		}
 		try {
 			ContextoDeSesionActual.fijar(
-					resolutor.resolver(token.getSubject(), correo, request.getHeader(ENCABEZADO_WORKSPACE)));
+					resolutor.resolver(token.getSubject(), request.getHeader(ENCABEZADO_WORKSPACE)));
 		}
 		catch (ContextoRechazadoException ex) {
 			response.sendError(ex.estado(), ex.getMessage());

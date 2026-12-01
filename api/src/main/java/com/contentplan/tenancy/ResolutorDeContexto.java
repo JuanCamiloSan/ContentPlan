@@ -18,8 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Son dos transacciones cortas que terminan antes de que empiece la de la petición, de modo que no
  * retienen una conexión del pool mientras el controlador trabaja:
  * <ol>
- * <li>{@code resolver_usuario}: función {@code SECURITY DEFINER}, sin contexto, que devuelve (y la
- * primera vez crea) a la persona.</li>
+ * <li>{@code resolver_usuario}: función {@code SECURITY DEFINER}, sin contexto, que devuelve a la
+ * persona si está registrada. No crea nada: quien no ha aceptado los términos no se guarda (ADR 0007).</li>
  * <li>Lectura de {@code membership} con solo {@code app.user_id} fijado. Es RLS legítimo: la política
  * deja ver las filas propias antes de que haya workspace activo.</li>
  * </ol>
@@ -40,20 +40,24 @@ public class ResolutorDeContexto {
 
 	/**
 	 * @param googleSub identidad estable de la persona, del token
-	 * @param correo correo verificado del token
 	 * @param workspaceSolicitado valor crudo del encabezado {@code X-Workspace-Id}, o {@code null}
-	 * @return el contexto; su {@code workspaceId} es {@code null} si la persona aún no pertenece a ninguno
+	 * @return el contexto; su {@code userId} es {@code null} si la persona no está registrada, y su
+	 * {@code workspaceId} si aún no pertenece a ningún workspace
 	 * @throws ContextoRechazadoException si el encabezado no es válido, el workspace no es suyo o hace
 	 * falta indicarlo
 	 */
-	public ContextoDeSesion resolver(String googleSub, String correo, String workspaceSolicitado) {
-		// Antes de tocar la base: un encabezado malformado no debe crear personas
+	public ContextoDeSesion resolver(String googleSub, String workspaceSolicitado) {
+		// Un encabezado malformado se rechaza antes de tocar la base
 		UUID solicitado = parsear(workspaceSolicitado);
 		try {
 			// Ninguno de los dos pasos lleva contexto previo: lo fija el segundo con lo que acaba de resolver
 			ContextoDeSesionActual.limpiar();
-			UUID usuario = transaccion.execute(estado -> jdbc.queryForObject("SELECT resolver_usuario(?, ?)",
-					UUID.class, googleSub, correo));
+			UUID usuario = transaccion.execute(estado -> jdbc.queryForObject("SELECT resolver_usuario(?)",
+					UUID.class, googleSub));
+			if (usuario == null) {
+				// Sin registrar no hay pertenencias: un X-Workspace-Id se rechaza como cualquier ajeno
+				return new ContextoDeSesion(null, elegir(solicitado, Set.of()));
+			}
 
 			ContextoDeSesionActual.fijar(new ContextoDeSesion(usuario, null));
 			Map<UUID, Rol> pertenencias = new HashMap<>();
@@ -84,7 +88,7 @@ public class ResolutorDeContexto {
 			throw new ContextoRechazadoException(403, "No perteneces a ese workspace");
 		}
 		if (pertenencias.isEmpty()) {
-			// Registrada pero sin workspace: solo puede crear el suyo (C14) o aceptar una invitación (C9)
+			// Sin workspace: si está registrada, solo puede crear el suyo (C14) o aceptar una invitación (C9)
 			return null;
 		}
 		if (pertenencias.size() == 1) {

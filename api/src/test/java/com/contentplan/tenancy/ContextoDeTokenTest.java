@@ -46,44 +46,6 @@ class ContextoDeTokenTest extends PostgresIntegrationTest {
 	// ---- Quién eres: sale del token
 
 	@Test
-	void unSubNuevoCreaALaPersonaUnaSolaVezYLaSiguientePeticionLaReconoce() {
-		String sub = nuevoSub();
-		RestClient cliente = TokensDePrueba.clienteAutenticado(port, sub);
-
-		assertThat(estado(cliente, "/sonda/sin-workspace")).isEqualTo(HttpStatus.OK);
-		assertThat(estado(cliente, "/sonda/sin-workspace")).isEqualTo(HttpStatus.OK);
-
-		assertThat(IdentidadDePrueba.contarPersonas(sub)).isEqualTo(1);
-	}
-
-	@Test
-	void primerosIngresosSimultaneosDeLaMismaPersonaNoDuplicanNiFallan() throws Exception {
-		String sub = nuevoSub();
-		RestClient cliente = TokensDePrueba.clienteAutenticado(port, sub);
-		int hilos = 8;
-		ExecutorService pool = Executors.newFixedThreadPool(hilos);
-		CountDownLatch salida = new CountDownLatch(1);
-		try {
-			List<Future<HttpStatus>> trabajos = new ArrayList<>();
-			for (int i = 0; i < hilos; i++) {
-				trabajos.add(pool.submit(() -> {
-					salida.await();
-					return estado(cliente, "/sonda/sin-workspace");
-				}));
-			}
-			salida.countDown();
-			for (Future<HttpStatus> trabajo : trabajos) {
-				assertThat(trabajo.get(30, TimeUnit.SECONDS)).isEqualTo(HttpStatus.OK);
-			}
-		}
-		finally {
-			pool.shutdownNow();
-		}
-
-		assertThat(IdentidadDePrueba.contarPersonas(sub)).isEqualTo(1);
-	}
-
-	@Test
 	void laIdentidadSaleDelTokenYNoDeUnaCabeceraQueElClienteInvente() {
 		String subAna = nuevoSub();
 		String subBeto = nuevoSub();
@@ -121,16 +83,6 @@ class ContextoDeTokenTest extends PostgresIntegrationTest {
 				.isEqualTo(HttpStatus.FORBIDDEN);
 		assertThat(estado(TokensDePrueba.clienteConToken(port, sinMarca), "/sonda/sin-workspace"))
 				.isEqualTo(HttpStatus.FORBIDDEN);
-	}
-
-	@Test
-	void elCorreoSeGuardaEnMinusculasAunqueElTokenLoTraigaEnMayusculas() {
-		String sub = nuevoSub();
-		String token = TokensDePrueba.firmadoConLlaveValida(
-				TokensDePrueba.claims(sub).claim("email", "  Persona." + sub.toUpperCase() + "@Example.COM ").build());
-
-		assertThat(estado(TokensDePrueba.clienteConToken(port, token), "/sonda/sin-workspace"))
-				.isEqualTo(HttpStatus.OK);
 	}
 
 	// ---- En qué workspace: sale de membership
@@ -197,8 +149,6 @@ class ContextoDeTokenTest extends PostgresIntegrationTest {
 				.header("X-Workspace-Id", "no-es-un-uuid").exchange((req, res) -> res.getStatusCode());
 
 		assertThat(estado).isEqualTo(HttpStatus.BAD_REQUEST);
-		// Se rechaza antes de tocar la base: ni siquiera se crea a la persona
-		assertThat(IdentidadDePrueba.contarPersonas(sub)).isZero();
 	}
 
 	@Test
@@ -213,29 +163,67 @@ class ContextoDeTokenTest extends PostgresIntegrationTest {
 				.isEqualTo(HttpStatus.FORBIDDEN);
 	}
 
-	// ---- Sin workspace: solo lo marcado con @SinWorkspace
+	// ---- Sin registrar: no se guarda nada y solo llega a lo marcado con @SinRegistro (ADR 0007)
+
+	@Test
+	void unaPeticionDeAlguienSinRegistrarNoCreaNingunaFila() {
+		String sub = nuevoSub();
+		RestClient cliente = TokensDePrueba.clienteAutenticado(port, sub);
+
+		for (String ruta : List.of("/sonda/sin-registro", "/sonda/sin-workspace", CONTEXTO, "/health")) {
+			estado(cliente, ruta);
+		}
+
+		assertThat(IdentidadDePrueba.contarPersonas(sub)).isZero();
+	}
+
+	@Test
+	void unaPersonaSinRegistrarSoloLlegaALosEndpointsMarcadosParaElla() {
+		RestClient cliente = TokensDePrueba.clienteAutenticado(port, nuevoSub());
+
+		assertThat(estado(cliente, "/sonda/sin-registro")).isEqualTo(HttpStatus.OK);
+		assertThat(estado(cliente, "/sonda/sin-workspace")).isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(estado(cliente, CONTEXTO)).isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(estado(cliente, "/notificaciones")).isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(estado(cliente, "/no-existe")).isEqualTo(HttpStatus.FORBIDDEN);
+	}
+
+	@Test
+	void unaPersonaSinRegistrarNoPuedeNombrarUnWorkspace() {
+		UUID ajeno = IdentidadDePrueba.workspace("Agencia ajena");
+
+		assertThat(estado(TokensDePrueba.clienteAutenticado(port, nuevoSub()), "/sonda/sin-registro", ajeno))
+				.isEqualTo(HttpStatus.FORBIDDEN);
+	}
+
+	// ---- Registrada pero sin workspace: lo marcado con @SinWorkspace o @SinRegistro
 
 	@Test
 	void unaPersonaSinWorkspaceSoloLlegaALosEndpointsMarcados() {
-		RestClient cliente = TokensDePrueba.clienteAutenticado(port, nuevoSub());
+		RestClient cliente = registradaSinWorkspace();
 
+		assertThat(estado(cliente, "/sonda/sin-registro")).isEqualTo(HttpStatus.OK);
 		assertThat(estado(cliente, "/sonda/sin-workspace")).isEqualTo(HttpStatus.OK);
 		assertThat(estado(cliente, CONTEXTO)).isEqualTo(HttpStatus.FORBIDDEN);
 	}
 
 	@Test
 	void unaRutaQueNoExisteTampocoSeAbreAUnaPersonaSinWorkspace() {
-		RestClient cliente = TokensDePrueba.clienteAutenticado(port, nuevoSub());
-
-		assertThat(estado(cliente, "/no-existe")).isEqualTo(HttpStatus.FORBIDDEN);
+		assertThat(estado(registradaSinWorkspace(), "/no-existe")).isEqualTo(HttpStatus.FORBIDDEN);
 	}
 
 	@Test
-	void laSaludSigueAbiertaAunParaUnaPersonaSinWorkspace() {
+	void laSaludSigueAbiertaAunParaUnaPersonaSinRegistrar() {
 		assertThat(estado(TokensDePrueba.clienteAutenticado(port, nuevoSub()), "/health")).isEqualTo(HttpStatus.OK);
 	}
 
 	// ---- Auxiliares
+
+	private RestClient registradaSinWorkspace() {
+		String sub = nuevoSub();
+		IdentidadDePrueba.persona(sub);
+		return TokensDePrueba.clienteAutenticado(port, sub);
+	}
 
 	private static String nuevoSub() {
 		return "persona-" + UUID.randomUUID();
@@ -286,6 +274,12 @@ class ContextoDeTokenTest extends PostgresIntegrationTest {
 						"SELECT current_setting('app.user_id', true) AS usuario, "
 								+ "current_setting('app.workspace_id', true) AS workspace",
 						(rs, fila) -> Map.of("usuario", rs.getString("usuario"), "workspace", rs.getString("workspace"))));
+			}
+
+			@SinRegistro
+			@GetMapping("/sonda/sin-registro")
+			String sinRegistro() {
+				return "ok";
 			}
 
 			@SinWorkspace

@@ -47,7 +47,7 @@ class ContextoDeTenantFilterTest {
 	@Test
 	void dejaElContextoResueltoDuranteLaPeticionYLoLimpiaAlTerminar() throws Exception {
 		ContextoDeSesion contexto = new ContextoDeSesion(UUID.randomUUID(), UUID.randomUUID());
-		when(resolutor.resolver(eq("sub-1"), eq("a@example.com"), any())).thenReturn(contexto);
+		when(resolutor.resolver(eq("sub-1"), any())).thenReturn(contexto);
 		autenticarComo("sub-1", "a@example.com", true);
 		AtomicReference<ContextoDeSesion> visto = new AtomicReference<>();
 
@@ -59,7 +59,7 @@ class ContextoDeTenantFilterTest {
 
 	@Test
 	void limpiaElContextoAunqueLaPeticionFalle() {
-		when(resolutor.resolver(any(), any(), any()))
+		when(resolutor.resolver(any(), any()))
 				.thenReturn(new ContextoDeSesion(UUID.randomUUID(), UUID.randomUUID()));
 		autenticarComo("sub-1", "a@example.com", true);
 
@@ -82,7 +82,7 @@ class ContextoDeTenantFilterTest {
 	@Test
 	void pasaElEncabezadoDeWorkspaceTalCualAlResolutor() throws Exception {
 		UUID workspace = UUID.randomUUID();
-		when(resolutor.resolver("sub-1", "a@example.com", workspace.toString()))
+		when(resolutor.resolver("sub-1", workspace.toString()))
 				.thenReturn(new ContextoDeSesion(UUID.randomUUID(), workspace));
 		autenticarComo("sub-1", "a@example.com", true);
 		MockHttpServletRequest peticion = new MockHttpServletRequest("GET", "/x");
@@ -96,7 +96,7 @@ class ContextoDeTenantFilterTest {
 
 	@Test
 	void unRechazoDelResolutorCortaLaPeticionConSuEstado() throws Exception {
-		when(resolutor.resolver(any(), any(), any())).thenThrow(new ContextoRechazadoException(403, "no"));
+		when(resolutor.resolver(any(), any())).thenThrow(new ContextoRechazadoException(403, "no"));
 		autenticarComo("sub-1", "a@example.com", true);
 		MockHttpServletResponse respuesta = new MockHttpServletResponse();
 		AtomicReference<ContextoDeSesion> visto = new AtomicReference<>();

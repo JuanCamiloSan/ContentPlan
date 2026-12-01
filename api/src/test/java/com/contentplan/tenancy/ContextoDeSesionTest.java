@@ -121,10 +121,13 @@ class ContextoDeSesionTest extends PostgresIntegrationTest {
 
 	@Test
 	void porHttpUnaPersonaSinWorkspaceNoLlegaALaConsulta() {
-		HttpStatus estado = (HttpStatus) cliente(nuevoSub()).get().uri("/sonda/workspaces")
+		String sub = nuevoSub();
+		IdentidadDePrueba.persona(sub);
+
+		HttpStatus estado = (HttpStatus) cliente(sub).get().uri("/sonda/workspaces")
 				.exchange((req, res) -> res.getStatusCode());
 
-		// 403 del filtro de C4, antes de que la consulta falle por falta de contexto
+		// 403 del interceptor de C4, antes de que la consulta falle por falta de contexto
 		assertThat(estado).isEqualTo(HttpStatus.FORBIDDEN);
 	}
 
