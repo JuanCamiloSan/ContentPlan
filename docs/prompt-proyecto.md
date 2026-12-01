@@ -1,6 +1,6 @@
 # ContentPlan — Prompt de proyecto (v2)
 
-Actualizado: 2026-11-03
+Actualizado: 2026-12-01
 
 ## Contexto y objetivo
 
@@ -59,7 +59,7 @@ La razón: el cliente llena un formulario de onboarding con industria, metas y n
 
 ### Cómo entra cada persona
 
-El registro es abierto y se hace con una cuenta de Google. Tras el primer ingreso, la persona completa un formulario de perfil y crea su workspace; queda como Propietario. Por ahora puede crear **un workspace** por usuario; el administrador de la plataforma puede ampliar ese límite. Más adelante lo marcará el plan que pague.
+El registro es abierto y se hace con una cuenta de Google. Tras el primer ingreso, la persona completa un formulario de perfil, acepta los términos y la política de privacidad en dos casillas separadas y crea su workspace. Sin las dos aceptaciones no queda registrada ni se guarda nada suyo ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)). Al crear el workspace queda como Propietario. Por ahora puede crear **un workspace** por usuario; el administrador de la plataforma puede ampliar ese límite. Más adelante lo marcará el plan que pague.
 
 Los demás roles (Editor, Aprobador, Colaborador) entran solo por invitación. El Propietario genera un enlace de un solo uso, con vencimiento, y lo comparte por su cuenta. Al abrirlo, la persona inicia sesión con Google y su correo verificado debe coincidir con el de la invitación. Así ninguna cuenta de cliente queda sin empresa asociada.
 
@@ -234,6 +234,8 @@ La plataforma tratará datos personales de terceros: empleados y clientes de las
 Se documenta desde ahora en `docs/`: política de tratamiento, autorizaciones de uso de imagen firmadas por cada persona que sale en video, retención de archivos y qué pasa cuando un cliente se va. Conviene verificar el umbral vigente de registro en el RNBD ante la SIC.
 
 La política de privacidad debe decir que el administrador de la plataforma puede acceder al contenido de los workspaces, y que los datos de identidad pasan por Google.
+
+Los cambios de los términos o de la política se avisan en el buzón al menos 15 días antes de regir, sin bloquear el acceso: los términos dirán que seguir usando el servicio equivale a aceptarlos. Si cambia la finalidad del tratamiento de datos, se pide además una aceptación expresa para la función nueva ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)).
 
 ### Diseño funcional
 

@@ -52,7 +52,7 @@ cd apps/web && npm run lint && npx tsc --noEmit
 
 ## Reglas que no se negocian
 
-**Aislamiento.** Toda tabla nueva lleva `workspace_id` y nace con su política de RLS en la misma migración. Nunca se confía en un filtro en el código. Usa la plantilla de `docs/` o la migración más reciente como referencia.
+**Aislamiento.** Toda tabla nueva lleva `workspace_id` y nace con su política de RLS en la misma migración. Nunca se confía en un filtro en el código. Usa la plantilla de `docs/` o la migración más reciente como referencia. Las únicas tablas sin `workspace_id` son `workspace`, `app_user` y las de documentos legales y aceptaciones (ADR 0007); también llevan RLS.
 
 **Contexto de tenant.** `app.user_id` y `app.workspace_id` se fijan al abrir la transacción, en un único punto, con `set_config(..., true)` y parámetros enlazados; nunca concatenando el valor ni con `SET` sin `LOCAL`: las conexiones del pool se reutilizan. Las políticas usan `current_workspace()`, que falla si no hay contexto. La aplicación y las pruebas de aislamiento se conectan con el rol de aplicación, nunca como superusuario. Ver ADR 0003.
 
@@ -95,4 +95,4 @@ No las asumas. Si una tarea depende de alguna, pregunta:
 - Estrategia de respaldo de PostgreSQL: se define al empezar el bloque D, antes de D8
 - Compra del dominio: al cerrar el bloque C, antes del G
 
-Ya decididas: inicio de sesión solo con Google, sin correo en el MVP (ADR 0004); registro abierto, administrador de la plataforma, buzón y alcance de `audit_log` (ADR 0006). Los riesgos abiertos del ADR 0004 se verifican en C1 y antes de D8.
+Ya decididas: inicio de sesión solo con Google, sin correo en el MVP (ADR 0004); registro abierto, administrador de la plataforma, buzón y alcance de `audit_log` (ADR 0006); sin aceptar términos y privacidad no hay registro, y los cambios se avisan 15 días antes sin bloquear (ADR 0007). Los riesgos abiertos del ADR 0004 se verifican en C1 y antes de D8.

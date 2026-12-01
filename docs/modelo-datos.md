@@ -1,6 +1,6 @@
 # ContentPlan — Modelo de datos y seguridad
 
-Actualizado: 2026-11-03
+Actualizado: 2026-12-01
 
 Define cómo ContentPlan guarda la información y cómo impide que los datos de un cliente se mezclen con los de otro.
 
@@ -55,7 +55,7 @@ La base guarda la ficha del archivo: nombre, tamaño, dónde está, su huella di
                                          └─────────┘
 ```
 
-`audit_log` y `deletion_record` se relacionan con todas y no aparecen en el dibujo. `comment` cuelga de `piece_version` y tampoco aparece.
+`audit_log` y `deletion_record` se relacionan con todas y no aparecen en el dibujo. `comment` cuelga de `piece_version` y tampoco aparece. `legal_document` y `legal_acceptance` viven fuera del workspace y tampoco aparecen.
 
 ## Las tablas, una por una
 
@@ -66,6 +66,8 @@ La base guarda la ficha del archivo: nombre, tamaño, dónde está, su huella di
 | `membership` | Qué persona pertenece a qué workspace y con qué rol | El rol es uno de cuatro: propietario, editor, aprobador o colaborador. También limita a un cliente concreto cuando el rol lo requiere: los de agencia no llevan `client_id` y los de cliente sí, y la base lo exige. Una pertenencia por persona y workspace. `client_id` no tiene llave foránea hasta que D1 cree `client`. El administrador de la plataforma no tiene fila aquí. La aplicación solo la lee; se escribe por funciones `SECURITY DEFINER` |
 | `invitation` | Invitaciones pendientes | Hash del token (un solo uso, con expiración), correo esperado, rol y cliente. Se entrega como un enlace que copia el propietario; la aplicación no envía correo. Excepción al aislamiento: se consulta por función `SECURITY DEFINER` (ADR 0003) |
 | `notification` | Avisos del buzón de la aplicación | Va a un destinatario (`user_id`) y solo él la ve, además del aislamiento por workspace. Canal (hoy solo la aplicación), código (`kind`), texto escrito por el sistema y nunca por una persona, marca de importante y fecha de lectura. La aplicación no borra avisos y solo puede cambiar la fecha de lectura. WhatsApp se añade en la Fase 2, solo para los importantes |
+| `legal_document` | Versiones de los términos y de la política de privacidad | **Planeada (C12a).** Sin `workspace_id`. Fecha de publicación y de vigencia, esta al menos 15 días posterior salvo en la primera versión. De solo lectura para la aplicación y legible sin estar registrado; las versiones se publican con una migración ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)) |
+| `legal_acceptance` | Quién aceptó qué versión | **Planeada (C12a).** Sin `workspace_id`. Usuario, documento, versión, fecha e IP; la IP no va a los logs. Cada persona ve solo las suyas y entran por la función de registro ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)) |
 | `client` | Empresa cliente | Relación comercial, más propiedad y retención pactadas |
 | `brand` | Marca dentro de un cliente | Perfil creativo: industria, metas, tono, público |
 | `social_account` | Cuenta de Instagram, TikTok o YouTube | Credenciales cifradas, nunca en texto plano |
@@ -80,13 +82,13 @@ La base guarda la ficha del archivo: nombre, tamaño, dónde está, su huella di
 
 ### Reglas comunes
 
-Toda tabla menos `workspace` y `app_user` lleva `workspace_id` con llave foránea. Es la columna sobre la que opera Row Level Security.
+Toda tabla menos `workspace`, `app_user`, `legal_document` y `legal_acceptance` lleva `workspace_id` con llave foránea. Es la columna sobre la que opera Row Level Security. Las que no la llevan también tienen RLS.
 
 Toda tabla lleva `id` como UUID, `created_at` y `updated_at`. Se usa UUID en lugar de un número secuencial para que un identificador expuesto no revele cuántos registros existen ni permita adivinar otros.
 
 ### Por qué `app_user` está fuera del workspace
 
-Una persona puede trabajar con dos agencias distintas, o ser cliente de una y empleado de otra. La pertenencia se resuelve en `membership`, que sí lleva `workspace_id`. Es, junto con `invitation`, la excepción al aislamiento por workspace: sus políticas se apoyan en `app.user_id`.
+Una persona puede trabajar con dos agencias distintas, o ser cliente de una y empleado de otra. La pertenencia se resuelve en `membership`, que sí lleva `workspace_id`. Es, junto con `invitation` y las dos tablas legales, la excepción al aislamiento por workspace: sus políticas se apoyan en `app.user_id`, salvo las de `legal_document`, que es pública y de solo lectura.
 
 ## El recorrido de una pieza
 
@@ -227,9 +229,9 @@ El tercer argumento `true` equivale a `SET LOCAL`: el valor muere al terminar la
 
 ### Sin workspace y administrador de la plataforma
 
-El `sub` del token se traduce al `uuid` de `app_user` con la función `SECURITY DEFINER` `resolver_usuario(sub, email)`, que registra a la persona la primera vez y solo devuelve su `uuid` (C4). Hasta E13, el administrador de la plataforma no puede fijar un workspace ajeno: la rama de abajo se activa cuando exista `audit_log`.
+El `sub` del token se traduce al `uuid` de `app_user` con la función `SECURITY DEFINER` `resolver_usuario(sub, email)`, que hoy registra a la persona la primera vez y solo devuelve su `uuid` (C4). Esto cambia en C12a: la función solo buscará, y la persona se creará al aceptar los términos ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)). Hasta E13, el administrador de la plataforma no puede fijar un workspace ajeno: la rama de abajo se activa cuando exista `audit_log`.
 
-El registro es abierto ([ADR 0006](adr/0006-registro-abierto-administrador-de-plataforma-y-buzon.md)), así que existe una persona autenticada sin `membership`. No tiene workspace que fijar: solo puede crear el suyo o aceptar una invitación, ambas por funciones `SECURITY DEFINER`. Crear el workspace y la `membership` de propietario es una sola operación atómica que verifica `max_workspaces` bloqueando la fila de `app_user`, para que dos peticiones simultáneas no superen el límite.
+El registro es abierto ([ADR 0006](adr/0006-registro-abierto-administrador-de-plataforma-y-buzon.md)), así que existe una persona autenticada sin `membership`. No tiene workspace que fijar: solo puede crear el suyo o aceptar una invitación, ambas por funciones `SECURITY DEFINER`. Desde C12a existirá además la persona autenticada **sin registrar**, que solo puede leer los documentos legales y registrarse; el registro, sus dos aceptaciones y el workspace o la pertenencia se crean en una sola transacción ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)). Crear el workspace y la `membership` de propietario es una sola operación atómica que verifica `max_workspaces` bloqueando la fila de `app_user`, para que dos peticiones simultáneas no superen el límite.
 
 El administrador de la plataforma es una marca en `app_user`, no un claim del token. Para trabajar dentro de un workspace ajeno, el paso que valida `X-Workspace-Id` contra `membership` lo acepta para cualquier workspace y escribe una fila en `audit_log`. Después fija `app.workspace_id` como siempre y las políticas normales aplican igual. Para listar workspaces y cambiar límites usa funciones `SECURITY DEFINER` acotadas. Nunca hay un rol con `BYPASSRLS`.
 
@@ -380,6 +382,8 @@ La versión con contexto y consecuencias vive en [`adr/0001-decisiones-iniciales
 | Buzón dentro de la aplicación, con canal e importancia en `notification` | Correo como canal del MVP | Sin dominio ni proveedor de correo; WhatsApp se añade después como adaptador |
 | Invitación por enlace copiable, con correo verificado que debe coincidir | Enlace sin comprobación, o envío por correo | El enlace reenviado no debe ser un cheque al portador, y no se envía nada por correo |
 | `audit_log` con eventos clave y accesos del administrador | Registrar toda escritura | Volumen y datos que se quieren poder borrar |
+| No guardar a la persona hasta que acepte términos y privacidad | Cuenta creada y sin activar | No se guardan datos de quien no aceptó ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)) |
+| Cambios de política avisados 15 días antes, sin bloquear; casilla nueva solo si cambia la finalidad | Bloquear hasta aceptar cada versión | No frenar a un cliente con trabajo pendiente ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)) |
 
 ## Preguntas abiertas
 

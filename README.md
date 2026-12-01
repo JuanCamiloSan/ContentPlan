@@ -17,15 +17,26 @@ docs/               arquitectura, decisiones (ADR), modelo de datos
 
 Los bloques A (cimientos) y B (aislamiento) están cerrados: monorepo, PostgreSQL local con tres roles y
 Row Level Security, un backend con `GET /health`, Flyway, logs estructurados, CI y el contexto de sesión
-por transacción, con sus pruebas de aislamiento. El siguiente es el bloque C (identidad, con inicio de
-sesión de Google). El frontend y el resto de la infraestructura están pendientes (ver el backlog).
+por transacción, con sus pruebas de aislamiento.
+
+El bloque C (identidad) está en curso:
+
+- **Hecho (C1 a C6):** cliente OAuth de Google, la API como resource server de sus tokens, las tablas
+  `app_user` y `membership`, el contexto de tenant sacado del token, la autorización por rol y el buzón de
+  notificaciones. Se prueba con tokens simulados; contra Google real se verá en G1.
+- **Pendiente (C8 a C15; C7 salió del MVP):** invitaciones, pruebas de autorización, escaneo de
+  dependencias, aceptación de términos, límite de peticiones, creación del workspace en el primer ingreso y
+  administrador de la plataforma. Todavía no hay ruta de la API para crear un workspace ni una `membership`.
+
+Los bloques D (tenencia), E (producción) y F (archivos) están pendientes. Del G (frontend) solo existe el
+prototipo G0, fuera del repositorio: `apps/web/` está vacío (ver el backlog).
 
 ## Documentación
 
 - [`docs/prompt-proyecto.md`](docs/prompt-proyecto.md) — alcance, arquitectura y cómo trabajar
 - [`docs/modelo-datos.md`](docs/modelo-datos.md) — tablas, RLS, propiedad y borrado
 - [`docs/backlog.md`](docs/backlog.md) — tareas, dependencias y qué sigue
-- [`docs/adr/`](docs/adr/) — decisiones de arquitectura (ADR 0001 a 0006)
+- [`docs/adr/`](docs/adr/) — decisiones de arquitectura (ADR 0001 a 0007)
 - [`CLAUDE.md`](CLAUDE.md) — reglas para trabajar con Claude Code
 
 ## Ejecución local

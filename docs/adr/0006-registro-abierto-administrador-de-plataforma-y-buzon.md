@@ -3,6 +3,7 @@
 - **Estado:** aceptada
 - **Fecha:** 2026-11-03
 - **Origen:** revisión del acceso al ver el bloque C con el dueño del producto; complementa el [ADR 0004](0004-proveedores-de-identidad-y-correo.md) y el [ADR 0005](0005-roles-de-agencia-y-cliente-y-comentarios.md)
+- **Modificada por:** el [ADR 0007](0007-aceptacion-de-terminos-y-cambios-de-politica.md): la persona no se registra hasta aceptar los términos y la política
 
 ## Contexto
 

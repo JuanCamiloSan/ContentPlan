@@ -1,6 +1,6 @@
 # ContentPlan — Backlog
 
-Actualizado: 2026-11-06
+Actualizado: 2026-12-01
 
 ## Cómo usar este backlog
 
@@ -23,14 +23,14 @@ Las marcadas **(bloquea)** tienen otras esperando.
 
 ## Dependencias de la Fase 1
 
-Siete bloques, 92 tareas. Una flecha significa que el bloque de abajo no puede empezar hasta que el de arriba esté cerrado.
+Siete bloques, 93 tareas. Una flecha significa que el bloque de abajo no puede empezar hasta que el de arriba esté cerrado.
 
 ```
            A · Cimientos (11 tareas)
                         │
            B · Aislamiento (11 tareas)
                         │
-           C · Identidad (14 tareas)
+           C · Identidad (15 tareas)
           ┌─────────────┼─────────────┐
    D · Tenencia   E · Producción   F · Archivos
     (9 tareas)     (15 tareas)      (15 tareas)
@@ -91,15 +91,29 @@ Aquí se conecta el proveedor OIDC (Google, directo) y el workspace deja de veni
 - [x] **C5. Roles y autorización** — los cuatro roles del modelo (propietario, editor, aprobador, colaborador), con verificación en los endpoints. El propietario puede aprobar en nombre del cliente; el editor no aprueba ni rechaza ni mueve una pieza fuera de `En aprobación`; el colaborador solo comenta ([ADR 0005](adr/0005-roles-de-agencia-y-cliente-y-comentarios.md)) *(seguridad)*. Hecha el mecanismo: el rol sale de `membership` en el workspace activo, y cada endpoint declara `@RequiereRol` o `@CualquierMiembro`; sin declarar, 403 para todos. Las reglas concretas de aprobar y comentar se prueban cuando existan sus endpoints (E5, E12, E15) y en C10
 - [x] **C6. Buzón de notificaciones** — tabla `notification` con canal (hoy solo la aplicación), marca de importante y fecha de lectura; endpoints para listar y marcar como leídas. La abstracción de canales queda lista para WhatsApp en la Fase 2. No hay correo en el MVP. Hecha: `V7__notification.sql` con la política de la plantilla más una restrictiva que deja ver solo los avisos propios; la aplicación no puede borrar y solo cambia `read_at`. `Notificador` (exige transacción en curso) es la puerta para que otros módulos avisen; los endpoints son `GET /notificaciones?filtro=todas|sin-leer|importantes`, `GET /notificaciones/sin-leer/cantidad`, `POST /notificaciones/{id}/leer` y `POST /notificaciones/leer-todas`
 - [ ] **C8. Tabla `invitation` y emisión** — el propietario escribe el correo de la persona, el rol y, para roles de cliente, el cliente; se devuelve un enlace de un solo uso con expiración que se muestra una vez y se comparte a mano, sin enviar nada. Se guarda el hash del token, con revocación; sin `FORCE` y con función `SECURITY DEFINER` de consulta por hash, con `search_path` fijo; nunca se busca a la persona por correo
-- [ ] **C9. Aceptar invitación** — función `SECURITY DEFINER` que consume el token y crea la `membership` de forma atómica, exigiendo `email_verified` (lo garantiza Google) y correo igual al de la invitación (normalizado); un enlace usado, vencido o revocado se rechaza; el formulario lleva dos casillas separadas, términos y privacidad, nunca una sola *(seguridad)*
+- [ ] **C9. Aceptar invitación** — función `SECURITY DEFINER` que consume el token y crea la `membership` de forma atómica, exigiendo `email_verified` (lo garantiza Google) y correo igual al de la invitación (normalizado); un enlace usado, vencido o revocado se rechaza; el formulario lleva dos casillas separadas, términos y privacidad, nunca una sola. Si quien acepta no está registrado, el registro, sus aceptaciones y la `membership` se crean en la misma transacción (C12a); si algo falla, no queda nada *(seguridad)*
 - [ ] **C10. Pruebas de autorización** — con tokens JWT simulados, verificar que un aprobador no puede editar y que un rol de cliente no ve otros clientes, incluida la segunda frontera por `client_id` dentro de la política; que un editor no puede aprobar ni rechazar, que un colaborador solo comenta, y que una decisión del propietario queda marcada como hecha en nombre del cliente. **Alcance real en el bloque C:** `puede_ver_cliente()` ya está probada en C3, pero la prueba completa de que un aprobador no ve datos de otro cliente necesita una tabla con `client_id` y su política, y esas llegan en D1 y D4. Esa parte se agrega entonces, no aquí
 - [ ] **C11. Escaneo de dependencias** — Dependabot activo y OWASP dependency-check semanal, con llave de la NVD en secrets *(seguridad)*
-- [ ] **C12. Registro de aceptación de términos** — tabla con usuario, documento, versión aceptada, fecha e IP; se versiona porque al cambiar los términos hay que saber quién aceptó cuál; la IP no va a los logs *(bloquea el registro de usuarios y C9)*
+- [ ] **C12a. Registro con aceptación de términos** — tablas `legal_document` y `legal_acceptance` (usuario, documento, versión, fecha e IP; la IP no va a los logs), sin `workspace_id` y con RLS, agregadas a las excepciones de `PoliticasRlsTest`. `resolver_usuario` pasa a solo buscar (migración nueva) y la persona se crea junto con sus dos aceptaciones; ajusta `ResolutorDeContexto` y las pruebas de C4. Definir qué pasa con las aceptaciones al borrar a una persona. Pruebas: una petición de alguien sin registrar no crea ninguna fila; sin las dos aceptaciones no hay registro; sin registrarse no se llega a ningún otro endpoint ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)) *(seguridad, bloquea C14 y C9)*
+- [ ] **C12b. Versiones nuevas y aviso** — fecha de vigencia al menos 15 días posterior a la publicación, salvo en la primera versión; aviso importante en el buzón la primera vez que la persona entra después de la publicación, con el `Notificador`; sin bloqueo. Pruebas: peticiones simultáneas dejan un solo aviso por versión y workspace; una vigencia menor a 15 días se rechaza. La casilla para un cambio de finalidad queda fuera ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)). Va después de C12a y C14
 - [ ] **C13. Rate limit** — en login, aceptar invitación, aprobación y crear workspace; en memoria basta para el MVP *(seguridad)*
-- [ ] **C14. Primer ingreso y límite de workspaces** — una función `SECURITY DEFINER`, con `search_path` fijo, crea el `workspace` y la `membership` de propietario de forma atómica y verifica `max_workspaces` bloqueando la fila de `app_user`; el perfil (nombre, apellido, industria) se guarda con ella. Pruebas: el segundo workspace se rechaza, también con dos peticiones simultáneas; una persona sin `membership` no llega a ningún otro endpoint *(seguridad)*
+- [ ] **C14. Primer ingreso y límite de workspaces** — una función `SECURITY DEFINER`, con `search_path` fijo, crea el `workspace` y la `membership` de propietario de forma atómica y verifica `max_workspaces` bloqueando la fila de `app_user`; el perfil (nombre, apellido, industria) se guarda con ella. Si la persona no está registrada, el registro y sus aceptaciones (C12a) van en la misma transacción. Pruebas: el segundo workspace se rechaza, también con dos peticiones simultáneas; una persona sin `membership` no llega a ningún otro endpoint *(seguridad)*
 - [ ] **C15. Administrador de la plataforma, primera parte** — la marca de `app_user` se asigna a mano con SQL y nunca por la API; funciones `SECURITY DEFINER` acotadas para listar workspaces y cambiar `max_workspaces`, que verifican la marca en la base. Pruebas: un usuario normal no puede ejecutarlas por ningún medio, y un claim falso en el token no basta. La entrada a un workspace ajeno se completa en E13, que crea `audit_log` *(seguridad)*
 
 C7 (adaptador de correo) salió del MVP y se conserva el número para no renumerar: vive en la Fase 2.
+
+**Orden de lo que queda del bloque C:** C12a, C14, C12b, C8, C9, C15, C10, C13 y C11. C12a va primero porque C14 y C9 comparten el registro con aceptación ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)).
+
+**Nota sobre C10 y C13.** Parte de lo que piden depende de endpoints del bloque E, así que en el bloque C se cierran con lo que ya exista y el resto se completa en la tarea que crea cada endpoint:
+
+| Pendiente | De | Se completa en |
+| --- | --- | --- |
+| El editor no mueve una pieza fuera de `En aprobación` | C10 | E5 |
+| El editor no aprueba ni rechaza, y la decisión del propietario queda marcada como hecha en nombre del cliente | C10 | E12 |
+| El colaborador comenta y no puede aprobar | C10 | E15 |
+| Límite de peticiones en la aprobación | C13 | E12 |
+
+La parte de C10 sobre `client_id` se completa en D1 y D4, como dice la propia tarea. E5, E12 y E15 no están terminadas sin su fila de esta tabla.
 
 La invitación debe invalidarse al usarse, no solo al expirar. Un enlace reutilizable y reenviado es una puerta abierta. Y no basta con el token: el correo verificado de quien acepta debe coincidir con el de la invitación, o el enlace pasa a ser un bearer. El límite de intentos vive en C13, no en la función: un hash que no existe no tiene fila donde contar.
 
@@ -133,17 +147,17 @@ El corazón del producto: piezas, estados, versiones y aprobaciones.
 - [ ] **E2. Crear y listar piezas** — endpoints con filtro por marca y por estado
 - [ ] **E3. Enum de estados** — los ocho estados del modelo, como tipo en base y en código
 - [ ] **E4. Máquina de transiciones** — tabla de transiciones permitidas y rechazo de las inválidas *(bloquea)*
-- [ ] **E5. Endpoint de cambio de estado** — una sola puerta para mover una pieza, nunca edición libre del campo; además valida qué rol puede disparar cada transición (el editor no mueve una pieza fuera de `En aprobación`) *(seguridad)*
+- [ ] **E5. Endpoint de cambio de estado** — una sola puerta para mover una pieza, nunca edición libre del campo; además valida qué rol puede disparar cada transición (el editor no mueve una pieza fuera de `En aprobación`). Incluye la prueba pendiente de C10 *(seguridad)*
 - [ ] **E6. Pruebas de transiciones** — verificar que agendado a publicado falla y que el camino válido pasa
 - [ ] **E7. Tabla `piece_target`** — la relación muchos a muchos entre pieza y cuentas destino
 - [ ] **E8. Asignar destinos a una pieza** — incluida la validación de que la cuenta pertenece a la misma marca *(seguridad)*
 - [ ] **E9. Tabla `piece_version`** — con `round_number` y referencia al entregable
 - [ ] **E10. Crear versión** — el número de ronda se calcula solo, nunca lo manda el cliente
 - [ ] **E11. Tabla `review`** — decisión, revisor, comentario, fecha
-- [ ] **E12. Aprobar o rechazar** — el rechazo mueve la pieza a edición y habilita la ronda siguiente; el propietario puede decidir en nombre del cliente y la decisión queda marcada con `decided_on_behalf`
+- [ ] **E12. Aprobar o rechazar** — el rechazo mueve la pieza a edición y habilita la ronda siguiente; el propietario puede decidir en nombre del cliente y la decisión queda marcada con `decided_on_behalf`. Incluye las pruebas pendientes de C10 (el editor no aprueba ni rechaza; la marca de la decisión) y el límite de peticiones de C13 sobre este endpoint
 - [ ] **E13. Tabla `audit_log`** — solo inserciones, alimentada por los eventos clave (cambios de estado, decisiones, creación de workspace, aceptación de invitaciones, cambios de límite y borrados). Aquí se completa C15: el administrador de la plataforma puede entrar a un workspace ajeno en el paso que valida `X-Workspace-Id`, y cada petición suya deja una fila ([ADR 0006](adr/0006-registro-abierto-administrador-de-plataforma-y-buzon.md)). Prueba: sin fila no hay acceso, y un usuario normal no puede entrar a un workspace ajeno. Al hacerla, cambia a 200 con su fila la prueba `elAdministradorDeLaPlataformaNoEntraAUnWorkspaceAjeno...` de `ContextoDeTokenTest`, y se agrega la rama en `ResolutorDeContexto.elegir` *(seguridad)*
 - [ ] **E14. Pruebas del ciclo completo** — crear pieza, versión, rechazo, versión 2, aprobación
-- [ ] **E15. Tabla `comment` y comentar** — opinión suelta sobre una versión, con `workspace_id`, RLS y la segunda frontera por `client_id`. El colaborador la escribe, el editor y el propietario la leen, y no cambia el estado de la pieza. `text` se puede vaciar como `review.comment`. Prueba: un colaborador comenta y no puede aprobar. Se hace después de E11 y antes de E14, como B9 y B10 (necesita C5)
+- [ ] **E15. Tabla `comment` y comentar** — opinión suelta sobre una versión, con `workspace_id`, RLS y la segunda frontera por `client_id`. El colaborador la escribe, el editor y el propietario la leen, y no cambia el estado de la pieza. `text` se puede vaciar como `review.comment`. Prueba: un colaborador comenta y no puede aprobar (pendiente de C10). Se hace después de E11 y antes de E14, como B9 y B10 (necesita C5)
 
 E4 es la más importante del bloque. Si las transiciones no están centralizadas, cada endpoint nuevo va a poder mover el estado a su manera.
 
@@ -191,7 +205,7 @@ Las pantallas mínimas para operar el flujo. Funcionalidad antes que estética.
 - [ ] **G11. Monitoreo y logs centralizados** — un servicio alojado donde mirar los logs ya estructurados de A11
 - [ ] **G12. Despliegue continuo** — staging automático desde `main`, producción con aprobación manual *(seguridad)*
 - [ ] **G13. Prueba de humo de extremo a extremo** — Playwright: login, subir versión, aprobar. Una sola, no una suite
-- [ ] **G14. Primer ingreso** — formulario de perfil (nombre y apellido que vienen de Google, industria) y creación del workspace (C14), con el aviso del límite de un workspace por usuario
+- [ ] **G14. Primer ingreso** — formulario de perfil (nombre y apellido que vienen de Google, industria), las dos casillas de términos y privacidad (C12a) y creación del workspace (C14), con el aviso del límite de un workspace por usuario
 - [ ] **G15. Buzón de notificaciones** — lista con filtros de todos, sin leer e importantes, marcar como leída y contador en el menú (C6)
 - [ ] **G16. Administración de la plataforma** — solo para el administrador: workspaces, límite por usuario editable y entrada a un workspace ajeno con su registro (C15 y E13)
 
@@ -229,7 +243,7 @@ Ninguna se asume. Cada una tiene su momento para volver a sentarse a decidirla:
 
 | Qué | Cuándo |
 | --- | --- |
-| Textos legales (términos, privacidad, cookies) | Antes de C12 |
+| Textos legales (términos, privacidad, cookies) | Antes de que entre cualquier persona real; C12a se construye con textos provisionales |
 | Comprar el dominio | Al cerrar el bloque C, antes del G. Lo piden la pantalla de consentimiento de Google en producción, el despliegue y la verificación ante Meta |
 | Estrategia de respaldo de PostgreSQL | Al empezar el bloque D, antes de D8 |
 | Proveedor de almacenamiento S3 (probar R2 con SHA-256) | Al empezar el bloque F, en F15 |
@@ -262,7 +276,7 @@ APIs de Instagram, TikTok y YouTube, publicación automatizada, lectura de métr
 
 - [ ] Documentación de tratamiento de datos personales en `docs/`
 - [ ] Contrato de servicio con propiedad de archivos y retención, y autorizaciones de uso de imagen firmadas por quienes aparecen en video
-- [ ] Redactar los términos y condiciones, la política de privacidad y la política de cookies (C12 necesita el texto de las dos primeras antes del registro de usuarios). La política de privacidad debe decir que el administrador de la plataforma puede acceder al contenido de los workspaces y que la identidad pasa por Google
+- [ ] Redactar los términos y condiciones, la política de privacidad y la política de cookies (los dos primeros deben ser los reales antes de que entre cualquier persona real). Los términos deben decir que seguir usando el servicio desde la vigencia de una versión nueva equivale a aceptarla, y hay que revisar el límite de esa cláusula para los datos personales ([ADR 0007](adr/0007-aceptacion-de-terminos-y-cambios-de-politica.md)). La política de privacidad debe decir que el administrador de la plataforma puede acceder al contenido de los workspaces y que la identidad pasa por Google
 - [ ] Verificar los derechos de las imágenes que usa el frontend
 - [ ] Mantener las acciones de GitHub fijadas por SHA, no por etiqueta *(seguridad)*
 
