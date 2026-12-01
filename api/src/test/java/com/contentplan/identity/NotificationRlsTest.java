@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,11 +32,20 @@ class NotificationRlsTest extends PostgresIntegrationTest {
 	@Autowired
 	private PlatformTransactionManager transacciones;
 
-	private final UUID workspace = IdentidadDePrueba.workspace("Agencia");
+	private UUID workspace;
 
-	private final UUID ana = IdentidadDePrueba.persona("ana-" + UUID.randomUUID());
+	private UUID ana;
 
-	private final UUID beto = IdentidadDePrueba.persona("beto-" + UUID.randomUUID());
+	private UUID beto;
+
+	// Aquí y no en los campos: JUnit crea la instancia antes de que Spring arranque el contexto, así que
+	// un inicializador de campo corre sin migraciones si esta es la primera clase que usa la base
+	@BeforeEach
+	void sembrar() {
+		workspace = IdentidadDePrueba.workspace("Agencia");
+		ana = IdentidadDePrueba.persona("ana-" + UUID.randomUUID());
+		beto = IdentidadDePrueba.persona("beto-" + UUID.randomUUID());
+	}
 
 	@AfterEach
 	void limpiar() {

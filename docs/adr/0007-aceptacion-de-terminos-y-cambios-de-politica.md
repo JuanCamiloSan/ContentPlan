@@ -43,6 +43,12 @@ Esta casilla **no se construye en el bloque C**. Se hace cuando exista el primer
 
 La aceptación ocurre antes de que exista un workspace. `legal_document` (las versiones) y `legal_acceptance` (usuario, documento, versión, fecha e IP) son excepciones a la regla de que toda tabla lleva `workspace_id`. Nacen con RLS en su migración: las aceptaciones, visibles solo para su dueño; los documentos, de solo lectura y legibles sin estar registrado. La aplicación no las escribe directamente: la aceptación entra por la función de registro. Las excepciones se agregan a la lista de `PoliticasRlsTest`.
 
+### 6. Las aceptaciones se conservan
+
+Borrar a una persona no borra sus aceptaciones: usuario, documento, versión, fecha e IP quedan completos como prueba. `legal_acceptance` no lleva llave foránea a `app_user`, igual que `audit_log`, para que la prueba no bloquee el borrado de la cuenta. Después del borrado, el usuario queda como un identificador que ya no apunta a nadie; la IP sigue guardada.
+
+Los términos y la política de privacidad deben decirlo. La IP es un dato personal y la persona puede pedir que se eliminen sus datos: quien redacte los textos debe confirmar que esta conservación es válida y por cuánto tiempo. Una cláusula por sí sola puede no bastar.
+
 ## Alternativas descartadas
 
 | Alternativa | Razón |
@@ -58,4 +64,4 @@ La aceptación ocurre antes de que exista un workspace. `legal_document` (las ve
 - C12 se divide en C12a (registro con aceptación) y C12b (versiones y aviso). C12a va antes de C14 y C9, que comparten el registro.
 - Como prueba quedan la aceptación inicial, que incluye la cláusula de uso continuado, y el aviso con su fecha de lectura. No hay aceptación expresa de las versiones posteriores. Quien no entre durante los 15 días verá el aviso al volver, quizá ya vigente.
 - Se puede construir y probar con textos provisionales. Los reales deben existir antes de que entre cualquier persona real.
-- Queda por definir en C12a qué pasa con las aceptaciones cuando se borra a una persona.
+- Los términos deben avisar que las aceptaciones se conservan (decisión 6).
